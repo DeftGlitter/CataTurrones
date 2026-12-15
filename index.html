@@ -97,6 +97,8 @@ input[type=text]{border:2px solid var(--line);background:var(--card);color:var(-
 .votes li{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px}
 .votes li b{font-family:Rubik,sans-serif}
 .actions{display:flex;gap:10px;flex-wrap:wrap}
+.pin{display:grid;gap:10px;margin-top:4px}
+input[type=password]{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:12px 14px;font-size:16px;min-height:44px}
 .danger{color:#c0392b;background:none;border:0;padding:10px 0;min-height:44px;font-weight:600}
 .msg{font-size:14px;color:var(--mute);min-height:1em}
 @media(max-width:520px){.podium{gap:8px}.pod .av{font-size:24px}.pod.p1 .av{font-size:32px}.row{grid-template-columns:26px 52px minmax(0,1fr) auto;gap:10px}.row .th{width:52px;height:52px}}
@@ -157,6 +159,11 @@ input[type=text]{border:2px solid var(--line);background:var(--card);color:var(-
       <div id="delWrap">
         <button class="danger" id="delBtn">Borrar este turrón</button>
         <span id="delConfirm" class="hide">¿Seguro? <button class="danger" id="delYes">Sí, borrar</button> · <button class="danger" id="delNo" style="color:var(--mute)">No</button></span>
+        <form id="pinForm" class="pin hide">
+          <label>PIN de administrador<input type="password" id="pin" inputmode="numeric" autocomplete="off" maxlength="40" placeholder="Solo el organizador puede borrar"></label>
+          <div class="actions"><button class="btn" id="pinOk" type="submit">Desbloquear</button><button class="btn ghost" type="button" id="pinNo">Cancelar</button></div>
+        </form>
+        <p class="msg" id="delMsg"></p>
       </div>
     </div>
   </div>
@@ -180,7 +187,7 @@ function localStore(){
   const load = () => ({t: ls.get('cata.t',{}), n: ls.get('cata.n',{})});
   const emit = () => { const d = load(); subs.forEach(f => f(d)); };
   return {
-    shared:false,
+    shared:false, isAdmin:()=>true, unlock:async()=>true,
     listen(f){ subs.push(f); f(load()); },
     async putT(id,o){ const d=load(); d.t[id]=o; ls.set('cata.t',d.t); emit(); },
     async delT(id){ const d=load(); delete d.t[id]; for(const k in d.n) if(d.n[k].turron===id) delete d.n[k]; ls.set('cata.t',d.t); ls.set('cata.n',d.n); emit(); },
@@ -189,7 +196,7 @@ function localStore(){
 }
 function dbStore(db){
   return {
-    shared:true,
+    shared:true, isAdmin:()=>true, unlock:async()=>true,
     listen(f){
       let t={}, n={}, gotT=false, gotN=false;
       const timer = setTimeout(()=>setStatus('No se pueden cargar los datos todavía; reintentando…'),10000);
@@ -210,11 +217,23 @@ async function firebaseStore(cfg){
   const V='https://www.gstatic.com/firebasejs/13.4.0/';
   const {initializeApp}=await import(V+'firebase-app.js');
   const F=await import(V+'firebase-firestore.js');
-  const fs=F.getFirestore(initializeApp(cfg));
-  if(window.FIREBASE_EMULATOR) F.connectFirestoreEmulator(fs,...window.FIREBASE_EMULATOR);
+  const A=await import(V+'firebase-auth.js');
+  const app=initializeApp(cfg), fs=F.getFirestore(app), auth=A.getAuth(app);
+  if(window.FIREBASE_EMULATOR){ F.connectFirestoreEmulator(fs,...window.FIREBASE_EMULATOR); A.connectAuthEmulator(auth,'http://'+window.FIREBASE_EMULATOR[0]+':9099',{disableWarnings:true}); }
   const ref=(c,id)=>F.doc(fs,c,id);
+  let admin=false;
+  // Sesión anónima e invisible: identifica este móvil para recordar si ya metió el PIN
+  const uid=async()=>{ if(!auth.currentUser) await A.signInAnonymously(auth); return auth.currentUser.uid; };
+  A.onAuthStateChanged(auth,async u=>{ if(!u) return; try{ admin=(await F.getDoc(ref('admins',u.uid))).exists(); }catch{} });
+  uid().catch(()=>{});
   return {
     shared:true,
+    isAdmin:()=>admin,
+    async unlock(pin){
+      let id; try{ id=await uid(); }catch(e){ return String(e.code||'').includes('network') ? 'red' : 'auth'; }
+      try{ await F.setDoc(ref('admins',id),{pin,fecha:new Date().toISOString()}); admin=true; return true; }
+      catch(e){ return e.code==='permission-denied' ? 'pin' : 'red'; }
+    },
     listen(f){
       let t={}, n={}, gotT=false, gotN=false;
       const timer=setTimeout(()=>setStatus('No se pueden cargar los datos todavía; reintentando…'),10000);
@@ -319,7 +338,7 @@ function preselect(){ const name=$('voter').value.trim(); const v=name&&notas.ge
 
 function openDlg(id){
   if(!turrones.has(id)) return;
-  openId=id; $('voteMsg').textContent=''; $('delConfirm').classList.add('hide'); $('delBtn').classList.remove('hide');
+  openId=id; $('voteMsg').textContent=''; delReset();
   fillDlg(); preselect();
   $('dlg').classList.remove('hide'); document.body.style.overflow='hidden';
   setTimeout(()=>($('voter').value?$('scores').querySelector('button'):$('voter')).focus(),50);
@@ -349,9 +368,23 @@ $('saveVote').onclick=async()=>{
   }catch(err){ $('voteMsg').textContent = ['invalid_argument','permission-denied'].includes(err?.code) ? 'No tienes permiso para votar aquí.' : 'No se pudo guardar. Inténtalo otra vez.'; }
   $('saveVote').disabled=false;
 };
-$('delBtn').onclick=()=>{ $('delBtn').classList.add('hide'); $('delConfirm').classList.remove('hide'); };
-$('delNo').onclick=()=>{ $('delConfirm').classList.add('hide'); $('delBtn').classList.remove('hide'); };
-$('delYes').onclick=async()=>{ const id=openId; closeDlg(); try{ await store.delT(id); }catch{ setStatus('No se pudo borrar el turrón.'); } };
+function delReset(){ $('delConfirm').classList.add('hide'); $('pinForm').classList.add('hide'); $('delBtn').classList.remove('hide'); $('delMsg').textContent=''; $('pin').value=''; }
+$('delBtn').onclick=()=>{
+  $('delBtn').classList.add('hide');
+  if(store.isAdmin()) $('delConfirm').classList.remove('hide');
+  else { $('pinForm').classList.remove('hide'); $('pin').focus(); }
+};
+$('delNo').onclick=delReset; $('pinNo').onclick=delReset;
+$('pinForm').onsubmit=async e=>{
+  e.preventDefault();
+  const pin=$('pin').value.trim(); if(!pin) return;
+  $('pinOk').disabled=true; $('delMsg').textContent='Comprobando…';
+  const r=await store.unlock(pin);
+  $('pinOk').disabled=false; $('pin').value='';
+  if(r===true){ $('pinForm').classList.add('hide'); $('delConfirm').classList.remove('hide'); $('delMsg').textContent='PIN correcto: este móvil ya puede borrar.'; }
+  else $('delMsg').textContent = r==='auth' ? 'Firebase no permite el inicio de sesión anónimo. Actívalo en Authentication.' : r==='red' ? 'No hay conexión. Inténtalo otra vez.' : 'PIN incorrecto.';
+};
+$('delYes').onclick=async()=>{ const id=openId; closeDlg(); try{ await store.delT(id); }catch(err){ setStatus(err?.code==='permission-denied' ? 'No tienes permiso para borrar: hace falta el PIN.' : 'No se pudo borrar el turrón.'); } };
 
 /* ---------- start ---------- */
 function start(s){

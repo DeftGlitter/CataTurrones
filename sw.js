@@ -1,6 +1,6 @@
 // Guarda la app en el iPhone para que abra al instante y sin cobertura.
 // Los datos (Firestore) siguen viniendo de internet.
-const CACHE = 'cata-v1';
+const CACHE = 'cata-v2';
 const SHELL = ['./', 'index.html', 'firebase-config.js', 'manifest.webmanifest', 'icons/apple-touch-icon.png', 'icons/icon-192.png'];
 
 self.addEventListener('install', e => {

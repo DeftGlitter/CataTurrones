@@ -26,7 +26,9 @@ La app se guarda en el iPhone (service worker), así que abre al instante inclus
    window.FIREBASE_CONFIG = { apiKey: "...", authDomain: "...", projectId: "...", storageBucket: "...", messagingSenderId: "...", appId: "..." };
    ```
    Estas claves no son secretas y pueden ir en el repositorio. La seguridad la dan las reglas de Firestore.
-5. Sube las reglas de `firestore.rules`. Puedes pegarlas en la consola (*Firestore → Reglas → Publicar*) o usar la CLI:
+5. **Authentication** → *Comenzar* → *Método de acceso* → activa **Anónimo**. Así la app reconoce cada móvil sin pedir login.
+6. **PIN para borrar**: en *Firestore → Datos*, crea la colección `config` con un documento llamado `admin` y un campo `pin` de tipo **string** con tu PIN (por ejemplo `"483920"`). La app no puede leerlo. Solo lo consultan las reglas.
+7. Sube las reglas de `firestore.rules`. Puedes pegarlas en la consola (*Firestore → Reglas → Publicar*) o usar la CLI:
    ```bash
    npm i -g firebase-tools
    firebase login
@@ -49,8 +51,10 @@ También puedes usar GitHub Pages, aunque con un repositorio privado necesita un
 ## Detalles
 
 - Las fotos se reducen a 640 px en JPEG y se guardan dentro del documento de Firestore. No hace falta Firebase Storage.
-- Colecciones: `turrones` (nombre, foto, fecha) y `notas` (turrón, nombre, nota del 1 al 10, fecha).
-- No hay inicio de sesión: cualquiera que tenga la URL puede añadir, votar y borrar. Las reglas solo comprueban que los datos son válidos.
+- Colecciones: `turrones` (nombre, foto, fecha), `notas` (turrón, nombre, nota del 1 al 10, fecha), `admins` (móviles desbloqueados) y `config` (el PIN).
+- **Borrar requiere PIN.** Cualquiera con la URL puede añadir turrones y votar, pero solo los móviles que hayan metido el PIN pueden borrar. Firestore lo comprueba con sus reglas, así que no sirve de nada saltarse la app. Cada móvil solo tiene que meter el PIN una vez.
+- Usa un PIN de 6 cifras o más. Las reglas no limitan los intentos, y un PIN de 4 cifras se puede adivinar probando.
+- Para cambiar el PIN, edita `config/admin` en la consola. Los móviles que ya estaban desbloqueados aparecen en la colección `admins`: borra su documento para quitarles el permiso.
 - Si `firebase-config.js` está en `null`, la app funciona en **modo local** y guarda los datos solo en ese navegador.
 - Archivos de la app instalable: `manifest.webmanifest`, `sw.js` e `icons/`.
 - Todo está en `index.html`, sin proceso de build. El SDK de Firebase (v13.4.0) se carga desde el CDN oficial.
