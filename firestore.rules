@@ -35,6 +35,16 @@ service cloud.firestore {
       allow delete: if esAdmin();
     }
 
+    // Catadores: la gente que va a catar (id = nombre normalizado)
+    match /catadores/{id} {
+      allow read: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(['nombre', 'creado'])
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() > 0
+        && request.resource.data.nombre.size() <= 30;
+      allow delete: if esAdmin();
+    }
+
     // Notas: una por turrón y catador (id = <turron>__<nombre>)
     match /notas/{id} {
       allow read: if true;

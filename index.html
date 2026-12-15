@@ -97,6 +97,18 @@ input[type=text]{border:2px solid var(--line);background:var(--card);color:var(-
 .votes li{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px}
 .votes li b{font-family:Rubik,sans-serif}
 .actions{display:flex;gap:10px;flex-wrap:wrap}
+.people{display:flex;flex-wrap:wrap;gap:8px}
+.people button{min-height:44px;padding:8px 14px;border-radius:999px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;display:inline-flex;gap:8px;align-items:center}
+.people button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.people button i{font-style:normal;font:700 14px Rubik,sans-serif;background:var(--gold);color:#2a0f14;border-radius:999px;padding:1px 8px}
+.people button.add{border-style:dashed;color:var(--mute)}
+.people .none{color:var(--mute);font-size:14px}
+.other{display:flex;gap:8px;margin-top:8px}.other input{flex:1}
+.cats{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:8px;max-width:520px}
+.cats li{display:flex;align-items:center;gap:10px;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:6px 6px 6px 14px}
+.cats li span{flex:1;font-weight:600}.cats li small{color:var(--mute);font-weight:500;display:block}
+.cats li button{width:44px;height:44px;border:0;background:none;color:var(--mute);font-size:22px;border-radius:10px}
+#cPinForm{max-width:520px;margin-top:16px}
 .pin{display:grid;gap:10px;margin-top:4px}
 input[type=password]{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:12px 14px;font-size:16px;min-height:44px}
 .danger{color:#c0392b;background:none;border:0;padding:10px 0;min-height:44px;font-weight:600}
@@ -115,6 +127,7 @@ input[type=password]{border:2px solid var(--line);background:var(--card);color:v
     <div class="tabs" role="tablist">
       <button id="tabR" role="tab" aria-selected="true">Ranking</button>
       <button id="tabA" role="tab" aria-selected="false">Añadir turrón</button>
+      <button id="tabC" role="tab" aria-selected="false">Catadores</button>
     </div>
   </div>
 </header>
@@ -137,6 +150,18 @@ input[type=password]{border:2px solid var(--line);background:var(--card);color:v
       <p class="msg" id="addMsg"></p>
     </form>
   </section>
+  <section id="vC" class="hide">
+    <form class="add" id="cForm">
+      <label>Añadir catador<input type="text" id="cName" placeholder="Nombre de quien va a catar" maxlength="30" autocomplete="off"></label>
+      <div class="actions"><button class="btn" id="cAdd" type="submit">Añadir</button></div>
+      <p class="msg" id="cMsg"></p>
+    </form>
+    <ul class="cats" id="cats"></ul>
+    <form id="cPinForm" class="pin hide">
+      <label>PIN de administrador para quitar a <span id="cPinWho"></span><input type="password" id="cPin" inputmode="numeric" autocomplete="off" maxlength="40"></label>
+      <div class="actions"><button class="btn" id="cPinOk" type="submit">Desbloquear</button><button class="btn ghost" type="button" id="cPinNo">Cancelar</button></div>
+    </form>
+  </section>
 </main>
 
 <div class="dlg hide" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dName">
@@ -145,9 +170,13 @@ input[type=password]{border:2px solid var(--line);background:var(--card);color:v
     <div class="in">
       <h2 id="dName"></h2>
       <div class="big"><b id="dAvg">–</b><span id="dCount"></span></div>
-      <label>Tu nombre<input type="text" id="voter" maxlength="30" placeholder="¿Quién lo cata?"></label>
       <div>
-        <div style="font-weight:600;margin-bottom:6px">Tu nota</div>
+        <div style="font-weight:600;margin-bottom:6px">¿Quién lo cata?</div>
+        <div class="people" id="people"></div>
+        <form class="other hide" id="otherForm"><input type="text" id="otherName" maxlength="30" placeholder="Nombre" autocomplete="off"><button class="btn" type="submit">Añadir</button></form>
+      </div>
+      <div>
+        <div style="font-weight:600;margin-bottom:6px" id="scoreLbl">Nota</div>
         <div class="scores" id="scores"></div>
       </div>
       <div class="actions"><button class="btn gold" id="saveVote">Guardar nota</button></div>
@@ -179,32 +208,37 @@ const bg = s => okImg(s) ? `background-image:url('${okImg(s)}')` : '';
 const slug = s => s.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40) || 'anon';
 const ls = {get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 
-let turrones = new Map(), notas = new Map(), store = null, openId = null, pick = null, photo = '';
+let turrones = new Map(), notas = new Map(), catadores = new Map(), who = null, pendingDelC = null, store = null, openId = null, pick = null, photo = '';
 
 /* ---------- storage: shared db, or this browser as fallback ---------- */
 function localStore(){
   const subs = [];
-  const load = () => ({t: ls.get('cata.t',{}), n: ls.get('cata.n',{})});
+  const load = () => ({t: ls.get('cata.t',{}), n: ls.get('cata.n',{}), c: ls.get('cata.c',{})});
   const emit = () => { const d = load(); subs.forEach(f => f(d)); };
   return {
     shared:false, isAdmin:()=>true, unlock:async()=>true,
     listen(f){ subs.push(f); f(load()); },
     async putT(id,o){ const d=load(); d.t[id]=o; ls.set('cata.t',d.t); emit(); },
     async delT(id){ const d=load(); delete d.t[id]; for(const k in d.n) if(d.n[k].turron===id) delete d.n[k]; ls.set('cata.t',d.t); ls.set('cata.n',d.n); emit(); },
-    async putN(id,o){ const d=load(); d.n[id]=o; ls.set('cata.n',d.n); emit(); }
+    async putN(id,o){ const d=load(); d.n[id]=o; ls.set('cata.n',d.n); emit(); },
+    async putC(id,o){ const d=load(); d.c[id]=o; ls.set('cata.c',d.c); emit(); },
+    async delC(id){ const d=load(); delete d.c[id]; ls.set('cata.c',d.c); emit(); }
   };
 }
 function dbStore(db){
   return {
     shared:true, isAdmin:()=>true, unlock:async()=>true,
     listen(f){
-      let t={}, n={}, gotT=false, gotN=false;
+      let t={}, n={}, c={}, gotT=false, gotN=false;
       const timer = setTimeout(()=>setStatus('No se pueden cargar los datos todavía; reintentando…'),10000);
-      const done = () => { if(gotT && gotN){ clearTimeout(timer); setStatus(''); } f({t,n}); };
+      const done = () => { if(gotT && gotN){ clearTimeout(timer); setStatus(''); } f({t,n,c}); };
       const fail = e => { clearTimeout(timer); setStatus('Conexión perdida con los datos compartidos ('+e.code+'). Recarga la página.'); };
       db.collection('turrones').onSnapshot(s=>{ t={}; s.docs.forEach(d=>t[d.id]=d.data()); if(!s.metadata.fromCache) gotT=true; done(); }, fail);
       db.collection('notas').onSnapshot(s=>{ n={}; s.docs.forEach(d=>n[d.id]=d.data()); if(!s.metadata.fromCache) gotN=true; done(); }, fail);
+      db.collection('catadores').onSnapshot(s=>{ c={}; s.docs.forEach(d=>c[d.id]=d.data()); done(); }, ()=>{});
     },
+    putC:(id,o)=>db.doc('catadores/'+id).set(o),
+    delC:id=>db.doc('catadores/'+id).delete(),
     putT:(id,o)=>db.doc('turrones/'+id).set(o),
     async delT(id){
       await db.doc('turrones/'+id).delete();
@@ -235,13 +269,17 @@ async function firebaseStore(cfg){
       catch(e){ return e.code==='permission-denied' ? 'pin' : 'red'; }
     },
     listen(f){
-      let t={}, n={}, gotT=false, gotN=false;
+      let t={}, n={}, c={}, gotT=false, gotN=false;
       const timer=setTimeout(()=>setStatus('No se pueden cargar los datos todavía; reintentando…'),10000);
-      const done=()=>{ if(gotT&&gotN){ clearTimeout(timer); setStatus(''); } f({t,n}); };
+      const done=()=>{ if(gotT&&gotN){ clearTimeout(timer); setStatus(''); } f({t,n,c}); };
       const fail=e=>{ clearTimeout(timer); setStatus('Error con Firebase: '+(e.code||e.message)+'. Revisa las reglas de Firestore.'); };
       F.onSnapshot(F.collection(fs,'turrones'),s=>{ t={}; s.docs.forEach(d=>t[d.id]=d.data()); if(!s.metadata.fromCache) gotT=true; done(); },fail);
       F.onSnapshot(F.collection(fs,'notas'),s=>{ n={}; s.docs.forEach(d=>n[d.id]=d.data()); if(!s.metadata.fromCache) gotN=true; done(); },fail);
+      // Si las reglas aún no incluyen "catadores", la app sigue funcionando sin la lista
+      F.onSnapshot(F.collection(fs,'catadores'),s=>{ c={}; s.docs.forEach(d=>c[d.id]=d.data()); done(); },e=>console.warn('catadores:',e.code));
     },
+    putC:(id,o)=>F.setDoc(ref('catadores',id),o),
+    delC:id=>F.deleteDoc(ref('catadores',id)),
     putT:(id,o)=>F.setDoc(ref('turrones',id),o),
     async delT(id){
       const b=F.writeBatch(fs); b.delete(ref('turrones',id));
@@ -283,12 +321,16 @@ function render(){
       <span><span class="t">${esc(x.nombre)}</span><div class="bar"><i style="width:${x.avg==null?0:x.avg*10}%"></i></div><span class="meta">${x.vs.length?votos(x.vs.length):'Sin notas aún · toca para votar'}</span></span>
       <span class="sc">${fmt(x.avg)}<small>de 10</small></span></button>`).join('');
   }
+  renderCats();
   if(openId) fillDlg();
 }
 
 /* ---------- tabs ---------- */
-function tab(a){ $('tabR').setAttribute('aria-selected',!a); $('tabA').setAttribute('aria-selected',a); $('vR').classList.toggle('hide',a); $('vA').classList.toggle('hide',!a); }
-$('tabR').onclick=()=>tab(false); $('tabA').onclick=()=>tab(true);
+function tab(a){
+  const v = a===true ? 'A' : a===false ? 'R' : a;
+  for(const k of ['R','A','C']){ $('tab'+k).setAttribute('aria-selected',k===v); $('v'+k).classList.toggle('hide',k!==v); }
+}
+$('tabR').onclick=()=>tab('R'); $('tabA').onclick=()=>tab('A'); $('tabC').onclick=()=>tab('C');
 document.addEventListener('click',e=>{
   const g=e.target.closest('[data-go]'); if(g){ tab(true); return; }
   const c=e.target.closest('[data-id]'); if(c) openDlg(c.dataset.id);
@@ -332,16 +374,49 @@ $('addForm').onsubmit=async e=>{
 $('scores').innerHTML = Array.from({length:10},(_,i)=>`<button type="button" data-s="${i+1}" aria-pressed="false">${i+1}</button>`).join('');
 $('scores').onclick=e=>{ const b=e.target.closest('[data-s]'); if(!b) return; pick=Number(b.dataset.s); markPick(); };
 const markPick=()=>$('scores').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.s)===pick));
-$('voter').value = ls.get('cata.voter','');
-$('voter').oninput=()=>{ ls.set('cata.voter',$('voter').value); preselect(); };
-function preselect(){ const name=$('voter').value.trim(); const v=name&&notas.get(openId+'__'+slug(name)); pick=v?Number(v.nota):null; markPick(); }
+
+/* catadores: los de la lista + quien ya votó este turrón sin estar en ella */
+function people(){
+  const m=new Map();
+  [...catadores.values()].sort((a,b)=>String(a.creado||'').localeCompare(String(b.creado||''))||a.nombre.localeCompare(b.nombre)).forEach(c=>m.set(slug(c.nombre),c.nombre));
+  for(const [,v] of notas) if(v.turron===openId && !m.has(slug(v.nombre))) m.set(slug(v.nombre),v.nombre);
+  return m;
+}
+const noteOf = k => notas.get(openId+'__'+k);
+function renderPeople(){
+  const m=people();
+  if(who && !m.has(who)) who=null;
+  $('people').innerHTML = [...m].map(([k,n])=>{ const v=noteOf(k); return `<button type="button" data-p="${esc(k)}" aria-pressed="${k===who}">${esc(n)}${v?`<i>${esc(v.nota)}</i>`:''}</button>`; }).join('')
+    + `<button type="button" class="add" data-p="+">+ Otro</button>`
+    + (m.size ? '' : `<span class="none">Añade a la gente en la pestaña Catadores, o toca + Otro.</span>`);
+  $('scoreLbl').textContent = who ? 'Nota de '+m.get(who) : 'Nota';
+}
+function choose(k){ who=k; const v=k&&noteOf(k); pick=v?Number(v.nota):null; markPick(); renderPeople(); $('voteMsg').textContent=''; }
+function nextPending(){ for(const [k] of people()) if(!noteOf(k)) return k; return null; }
+$('people').onclick=e=>{
+  const b=e.target.closest('[data-p]'); if(!b) return;
+  if(b.dataset.p==='+'){ $('otherForm').classList.toggle('hide'); if(!$('otherForm').classList.contains('hide')) $('otherName').focus(); return; }
+  choose(b.dataset.p);
+};
+async function addCatador(nombre){
+  nombre=nombre.trim().replace(/\s+/g,' ');
+  if(!nombre) return null;
+  const k=slug(nombre);
+  if(!catadores.has(k)) await store.putC(k,{nombre,creado:new Date().toISOString()});
+  return k;
+}
+$('otherForm').onsubmit=async e=>{
+  e.preventDefault();
+  const n=$('otherName').value;
+  try{ const k=await addCatador(n); if(!k) return; $('otherName').value=''; $('otherForm').classList.add('hide'); choose(k); }
+  catch{ $('voteMsg').textContent='No se pudo añadir. ¿Están publicadas las reglas nuevas de Firestore?'; }
+};
 
 function openDlg(id){
   if(!turrones.has(id)) return;
-  openId=id; $('voteMsg').textContent=''; delReset();
-  fillDlg(); preselect();
+  openId=id; $('voteMsg').textContent=''; delReset(); $('otherForm').classList.add('hide');
+  fillDlg(); choose(nextPending());
   $('dlg').classList.remove('hide'); document.body.style.overflow='hidden';
-  setTimeout(()=>($('voter').value?$('scores').querySelector('button'):$('voter')).focus(),50);
 }
 function closeDlg(){ openId=null; $('dlg').classList.add('hide'); document.body.style.overflow=''; }
 function fillDlg(){
@@ -351,22 +426,56 @@ function fillDlg(){
   $('dName').textContent=x.nombre;
   $('dAvg').textContent=fmt(x.avg);
   $('dCount').textContent= x.vs.length ? 'de media · '+votos(x.vs.length) : 'Sin notas todavía';
+  renderPeople();
   $('votes').innerHTML = x.vs.length ? [...x.vs].sort((a,b)=>b.nota-a.nota).map(v=>`<li><span>${esc(v.nombre)}</span><b>${esc(v.nota)}</b></li>`).join('') : '<li style="color:var(--mute)">Sé el primero en votar.</li>';
 }
 $('dClose').onclick=closeDlg;
 $('dlg').onclick=e=>{ if(e.target===$('dlg')) closeDlg(); };
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&openId) closeDlg(); });
 $('saveVote').onclick=async()=>{
-  const nombre=$('voter').value.trim();
-  if(!nombre){ $('voteMsg').textContent='Escribe tu nombre.'; $('voter').focus(); return; }
+  const nombre=people().get(who);
+  if(!nombre){ $('voteMsg').textContent='Toca primero quién lo está catando.'; return; }
   if(!pick){ $('voteMsg').textContent='Elige una nota del 1 al 10.'; return; }
   $('saveVote').disabled=true; $('voteMsg').textContent='Guardando…';
   try{
-    await store.putN(openId+'__'+slug(nombre),{turron:openId,nombre,nota:pick,fecha:new Date().toISOString()});
-    $('voteMsg').textContent=`¡Nota de ${nombre} guardada! Pasa el móvil al siguiente catador.`;
-    $('voter').value=''; ls.set('cata.voter',''); pick=null; markPick();
+    await store.putN(openId+'__'+who,{turron:openId,nombre,nota:pick,fecha:new Date().toISOString()});
+    const nx=nextPending();
+    choose(nx);
+    $('voteMsg').textContent = nx ? `Nota de ${nombre} guardada. Ahora le toca a ${people().get(nx)}.` : `Nota de ${nombre} guardada. ¡Ya han votado todos este turrón!`;
   }catch(err){ $('voteMsg').textContent = ['invalid_argument','permission-denied'].includes(err?.code) ? 'No tienes permiso para votar aquí.' : 'No se pudo guardar. Inténtalo otra vez.'; }
   $('saveVote').disabled=false;
+};
+function renderCats(){
+  const total=turrones.size;
+  const list=[...catadores].sort(([,a],[,b])=>String(a.creado||'').localeCompare(String(b.creado||''))||a.nombre.localeCompare(b.nombre));
+  $('cats').innerHTML = list.length ? list.map(([k,c])=>{
+    const n=[...notas.values()].filter(v=>slug(v.nombre)===k && turrones.has(v.turron)).length;
+    return `<li><span>${esc(c.nombre)}<small>${total?`Ha votado ${n} de ${total} turrones`:'Aún no hay turrones'}</small></span><button type="button" data-c="${esc(k)}" aria-label="Quitar a ${esc(c.nombre)}">×</button></li>`;
+  }).join('') : '<li style="color:var(--mute);padding:14px">Todavía no hay nadie. Añade aquí a la gente que va a catar.</li>';
+}
+$('cForm').onsubmit=async e=>{
+  e.preventDefault();
+  const n=$('cName').value.trim(); if(!n) return;
+  if(catadores.has(slug(n))){ $('cMsg').textContent=`${n} ya está en la lista.`; return; }
+  $('cAdd').disabled=true;
+  try{ await addCatador(n); $('cName').value=''; $('cMsg').textContent=''; $('cName').focus(); }
+  catch{ $('cMsg').textContent='No se pudo añadir. ¿Están publicadas las reglas nuevas de Firestore?'; }
+  $('cAdd').disabled=false;
+};
+async function doDelC(k){ try{ await store.delC(k); }catch{ $('cMsg').textContent='No se pudo quitar.'; } }
+$('cats').onclick=e=>{
+  const b=e.target.closest('[data-c]'); if(!b) return;
+  const k=b.dataset.c;
+  if(store.isAdmin()) return doDelC(k);
+  pendingDelC=k; $('cPinWho').textContent=catadores.get(k)?.nombre||''; $('cPinForm').classList.remove('hide'); $('cPin').focus();
+};
+$('cPinNo').onclick=()=>{ pendingDelC=null; $('cPinForm').classList.add('hide'); $('cPin').value=''; };
+$('cPinForm').onsubmit=async e=>{
+  e.preventDefault();
+  const pin=$('cPin').value.trim(); if(!pin) return;
+  $('cPinOk').disabled=true; const r=await store.unlock(pin); $('cPinOk').disabled=false; $('cPin').value='';
+  if(r===true){ $('cPinForm').classList.add('hide'); $('cMsg').textContent='PIN correcto: este móvil ya puede borrar.'; if(pendingDelC) doDelC(pendingDelC); pendingDelC=null; }
+  else $('cMsg').textContent = r==='auth' ? 'Firebase no permite el inicio de sesión anónimo. Actívalo en Authentication.' : r==='red' ? 'No hay conexión. Inténtalo otra vez.' : 'PIN incorrecto.';
 };
 function delReset(){ $('delConfirm').classList.add('hide'); $('pinForm').classList.add('hide'); $('delBtn').classList.remove('hide'); $('delMsg').textContent=''; $('pin').value=''; }
 $('delBtn').onclick=()=>{
@@ -390,7 +499,8 @@ $('delYes').onclick=async()=>{ const id=openId; closeDlg(); try{ await store.del
 function start(s){
   store=s;
   if(!s.shared) setStatus('Modo local: los datos se guardan solo en este dispositivo.');
-  s.listen(({t,n})=>{
+  s.listen(({t,n,c})=>{
+    catadores=new Map(Object.entries(c||{}).filter(([,v])=>v&&typeof v.nombre==='string'&&v.nombre.trim()));
     turrones=new Map(Object.entries(t).filter(([,v])=>v&&typeof v.nombre==='string'));
     notas=new Map(Object.entries(n).filter(([,v])=>v&&typeof v.turron==='string'&&Number(v.nota)>=1&&Number(v.nota)<=10));
     render();

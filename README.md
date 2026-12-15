@@ -4,9 +4,10 @@ App web para catar turrones: haz una foto de cada turrón, que cada catador le p
 
 ## Cómo se usa
 
-1. **Añadir turrón**: foto (cámara o galería) y nombre.
-2. **Votar**: toca un turrón, escribe tu nombre y elige una nota del 1 al 10. Si votas otra vez con el mismo nombre, tu nota se cambia y no cuenta dos veces.
-3. **Ranking**: ordenado por la nota media. Los tres primeros salen en el podio.
+1. **Catadores**: añade una vez a la gente que va a catar.
+2. **Añadir turrón**: foto (cámara o galería) y nombre.
+3. **Votar**: toca un turrón, toca a la persona y su nota. Al guardar, se selecciona sola la siguiente persona que aún no ha votado ese turrón. Con **+ Otro** añades a alguien sobre la marcha. Si alguien vuelve a votar, su nota se cambia y no cuenta dos veces.
+4. **Ranking**: ordenado por la nota media. Los tres primeros salen en el podio.
 
 ## Instalarla en el iPhone
 
@@ -59,8 +60,8 @@ Cada `git push` a `main` actualiza la web sola.
 ## Detalles
 
 - Las fotos se reducen a 640 px en JPEG y se guardan dentro del documento de Firestore. No hace falta Firebase Storage.
-- Colecciones: `turrones` (nombre, foto, fecha), `notas` (turrón, nombre, nota del 1 al 10, fecha), `admins` (móviles desbloqueados) y `config` (el PIN).
-- **Borrar requiere PIN.** Cualquiera con la URL puede añadir turrones y votar, pero solo los móviles que hayan metido el PIN pueden borrar. Firestore lo comprueba con sus reglas, así que no sirve de nada saltarse la app. Cada móvil solo tiene que meter el PIN una vez.
+- Colecciones: `turrones` (nombre, foto, fecha), `catadores` (nombre, fecha), `notas` (turrón, nombre, nota del 1 al 10, fecha), `admins` (móviles desbloqueados) y `config` (el PIN).
+- **Borrar requiere PIN.** Cualquiera con la URL puede añadir turrones y votar, pero solo los móviles que hayan metido el PIN pueden borrar turrones, notas o catadores. Firestore lo comprueba con sus reglas, así que no sirve de nada saltarse la app. Cada móvil solo tiene que meter el PIN una vez.
 - Usa un PIN de 6 cifras o más. Las reglas no limitan los intentos, y un PIN de 4 cifras se puede adivinar probando.
 - Para cambiar el PIN, edita `config/admin` en la consola. Los móviles que ya estaban desbloqueados aparecen en la colección `admins`: borra su documento para quitarles el permiso.
 - Si `firebase-config.js` está en `null`, la app funciona en **modo local** y guarda los datos solo en ese navegador.
