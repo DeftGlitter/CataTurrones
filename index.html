@@ -148,6 +148,7 @@ input[type=text]{border:2px solid var(--line);background:var(--card);color:var(-
   </div>
 </div>
 
+<script src="firebase-config.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -189,6 +190,32 @@ function dbStore(db){
       for(const [k,v] of notas) if(v.turron===id) await db.doc('notas/'+k).delete();
     },
     putN:(id,o)=>db.doc('notas/'+id).set(o)
+  };
+}
+async function firebaseStore(cfg){
+  const V='https://www.gstatic.com/firebasejs/13.4.0/';
+  const {initializeApp}=await import(V+'firebase-app.js');
+  const F=await import(V+'firebase-firestore.js');
+  const fs=F.getFirestore(initializeApp(cfg));
+  if(window.FIREBASE_EMULATOR) F.connectFirestoreEmulator(fs,...window.FIREBASE_EMULATOR);
+  const ref=(c,id)=>F.doc(fs,c,id);
+  return {
+    shared:true,
+    listen(f){
+      let t={}, n={}, gotT=false, gotN=false;
+      const timer=setTimeout(()=>setStatus('No se pueden cargar los datos todavía; reintentando…'),10000);
+      const done=()=>{ if(gotT&&gotN){ clearTimeout(timer); setStatus(''); } f({t,n}); };
+      const fail=e=>{ clearTimeout(timer); setStatus('Error con Firebase: '+(e.code||e.message)+'. Revisa las reglas de Firestore.'); };
+      F.onSnapshot(F.collection(fs,'turrones'),s=>{ t={}; s.docs.forEach(d=>t[d.id]=d.data()); if(!s.metadata.fromCache) gotT=true; done(); },fail);
+      F.onSnapshot(F.collection(fs,'notas'),s=>{ n={}; s.docs.forEach(d=>n[d.id]=d.data()); if(!s.metadata.fromCache) gotN=true; done(); },fail);
+    },
+    putT:(id,o)=>F.setDoc(ref('turrones',id),o),
+    async delT(id){
+      const b=F.writeBatch(fs); b.delete(ref('turrones',id));
+      for(const [k,v] of notas) if(v.turron===id) b.delete(ref('notas',k));
+      await b.commit();
+    },
+    putN:(id,o)=>F.setDoc(ref('notas',id),o)
   };
 }
 function setStatus(t){ $('status').textContent = t; }
@@ -264,7 +291,7 @@ $('addForm').onsubmit=async e=>{
     await store.putT(id,{nombre,foto:photo,creado:new Date().toISOString()});
     photo=''; $('tName').value=''; $('drop').style.backgroundImage=''; $('drop').classList.remove('has'); $('addMsg').textContent='';
     tab(false); openDlg(id);
-  }catch(err){ $('addMsg').textContent = err?.code==='invalid_argument' ? 'No tienes permiso para añadir turrones aquí.' : 'No se pudo guardar. Inténtalo otra vez.'; }
+  }catch(err){ $('addMsg').textContent = ['invalid_argument','permission-denied'].includes(err?.code) ? 'No tienes permiso para añadir turrones aquí.' : 'No se pudo guardar. Inténtalo otra vez.'; }
   $('addBtn').disabled=false;
 };
 
@@ -304,7 +331,7 @@ $('saveVote').onclick=async()=>{
     await store.putN(openId+'__'+slug(nombre),{turron:openId,nombre,nota:pick,fecha:new Date().toISOString()});
     $('voteMsg').textContent=`¡Nota de ${nombre} guardada! Pasa el móvil al siguiente catador.`;
     $('voter').value=''; ls.set('cata.voter',''); pick=null; markPick();
-  }catch(err){ $('voteMsg').textContent = err?.code==='invalid_argument' ? 'No tienes permiso para votar aquí.' : 'No se pudo guardar. Inténtalo otra vez.'; }
+  }catch(err){ $('voteMsg').textContent = ['invalid_argument','permission-denied'].includes(err?.code) ? 'No tienes permiso para votar aquí.' : 'No se pudo guardar. Inténtalo otra vez.'; }
   $('saveVote').disabled=false;
 };
 $('delBtn').onclick=()=>{ $('delBtn').classList.add('hide'); $('delConfirm').classList.remove('hide'); };
@@ -323,11 +350,15 @@ function start(s){
 }
 render();
 let started=false;
-const fallback=setTimeout(()=>{ if(!started){ started=true; start(localStore()); } },15000);
-(window.claude?.use ? window.claude.use('db') : Promise.resolve(null)).then(db=>{
-  if(started) return; started=true; clearTimeout(fallback);
-  start(db ? dbStore(db) : localStore());
-}).catch(()=>{ if(!started){ started=true; clearTimeout(fallback); start(localStore()); } });
+const go=s=>{ if(started) return; started=true; start(s); };
+if(window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.projectId){
+  firebaseStore(window.FIREBASE_CONFIG).then(go).catch(e=>{ console.error(e); go(localStore()); setStatus('No se pudo conectar con Firebase: modo local, los datos se guardan solo en este dispositivo.'); });
+} else {
+  const fallback=setTimeout(()=>go(localStore()),15000);
+  (window.claude?.use ? window.claude.use('db') : Promise.resolve(null)).then(db=>{
+    clearTimeout(fallback); go(db ? dbStore(db) : localStore());
+  }).catch(()=>{ clearTimeout(fallback); go(localStore()); });
+}
 }
 </script>
 </body>

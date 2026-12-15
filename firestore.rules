@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Turrones: nombre + foto (JPEG reducido en base64) + fecha
+    match /turrones/{id} {
+      allow read: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(['nombre', 'foto', 'creado'])
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() > 0
+        && request.resource.data.nombre.size() <= 60
+        && request.resource.data.foto is string
+        && request.resource.data.foto.size() < 500000;
+      allow delete: if true;
+    }
+
+    // Notas: una por turrón y catador (id = <turron>__<nombre>)
+    match /notas/{id} {
+      allow read: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(['turron', 'nombre', 'nota', 'fecha'])
+        && request.resource.data.turron is string
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() > 0
+        && request.resource.data.nombre.size() <= 30
+        && request.resource.data.nota is int
+        && request.resource.data.nota >= 1
+        && request.resource.data.nota <= 10;
+      allow delete: if true;
+    }
+  }
+}
