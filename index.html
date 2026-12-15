@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cata de turrones</title>
+<meta name="claude:search" content="App para catar turrones: haz una foto de cada turrón, cada persona le pone una nota del 1 al 10 y la app calcula la media y muestra un ranking. Fondo rojo navideño con detalles dorados, tarjetas con foto y podio. También sirve como cata a ciegas, concurso de dulces o votación de comida.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--red:light-dark(#9b1b2c,#5e0f1b);--red2:light-dark(#7a1220,#430a13);
+--bg:light-dark(#ffffff,#16090c);--card:light-dark(#fff,#24121a);--ink:light-dark(#2a0f14,#f7ece6);
+--mute:light-dark(#7a5a5f,#bfa3a6);--line:light-dark(#f0dfe0,#3a2128);--gold:#e8b34a;--gold2:light-dark(#b07d14,#f0c463)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Rubik,system-ui,sans-serif;line-height:1.05;margin:0}
+button,input{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+header{background:var(--red);color:#fff;padding:22px 16px 0}
+.wrap{max-width:1000px;margin:0 auto}
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.top h1{font-size:clamp(32px,7vw,48px);font-weight:800;flex:1}
+.top p{margin:6px 0 0;opacity:.85;flex-basis:100%}
+.tabs{display:flex;gap:6px;margin-top:20px}
+.tabs button{background:transparent;color:#fff;border:0;padding:12px 18px;min-height:44px;border-radius:12px 12px 0 0;font-weight:600;opacity:.8}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
+main{padding:20px 16px 60px}
+.status{font-size:13px;color:var(--mute);margin:0 0 14px}
+.status:empty{display:none}
+.btn{background:var(--red);color:#fff;border:0;border-radius:12px;padding:12px 18px;min-height:44px;font-weight:600}
+.btn.gold{background:var(--gold);color:#2a0f14}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+/* podium */
+.podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end;margin-bottom:26px}
+.pod{background:var(--card);border:2px solid var(--line);border-radius:18px;overflow:hidden;text-align:center;cursor:pointer;padding:0}
+.pod.p1{border-color:var(--gold);order:2}.pod.p2{order:1}.pod.p3{order:3}
+.pod .ph{aspect-ratio:1;background:var(--line) center/cover no-repeat}
+.pod.p1 .ph{aspect-ratio:4/5}
+.pod .pi{padding:10px 8px 12px;color:var(--ink)}
+.pod .pos{font:800 15px Rubik,sans-serif;color:var(--gold2)}
+.pod .nm{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pod .av{font:800 30px Rubik,sans-serif}
+.pod.p1 .av{font-size:40px}
+/* list */
+.list{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:34px 64px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:10px 12px;cursor:pointer;text-align:start;color:var(--ink);width:100%}
+.row .n{font:800 20px Rubik,sans-serif;color:var(--mute);text-align:center}
+.row .th{width:64px;height:64px;border-radius:12px;background:var(--line) center/cover no-repeat}
+.row .t{font-weight:600}
+.bar{height:8px;background:var(--line);border-radius:4px;margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--gold);border-radius:4px}
+.row .meta{font-size:13px;color:var(--mute)}
+.row .sc{font:800 28px Rubik,sans-serif;text-align:end}
+.row .sc small{display:block;font:500 13px Inter,sans-serif;color:var(--mute)}
+.empty{text-align:center;padding:40px 16px;border:2px dashed var(--line);border-radius:18px;color:var(--mute)}
+.empty h2{color:var(--ink);font-size:26px;margin-bottom:8px}
+/* add */
+.add{display:grid;gap:16px;max-width:520px}
+.drop{display:grid;place-items:center;aspect-ratio:4/3;border:3px dashed var(--line);border-radius:18px;background:var(--card) center/cover no-repeat;color:var(--mute);text-align:center;cursor:pointer;padding:16px;font-weight:600}
+.drop.has{border-style:solid;border-color:var(--gold);color:transparent}
+label{display:grid;gap:6px;font-weight:600}
+input[type=text]{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:12px 14px;font-size:16px;min-height:44px}
+.hide{display:none!important}
+/* dialog */
+.dlg{position:fixed;inset:0;background:rgba(20,5,8,.6);display:grid;place-items:end center;z-index:10;padding:0}
+.sheet{background:var(--bg);color:var(--ink);width:100%;max-width:560px;max-height:94vh;overflow:auto;border-radius:22px 22px 0 0;padding:0 0 20px}
+@media(min-width:700px){.dlg{place-items:center}.sheet{border-radius:22px}}
+.sheet .hero{aspect-ratio:16/10;background:var(--line) center/cover no-repeat;position:relative}
+.sheet .x{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:22px}
+.sheet .in{padding:16px 18px 0;display:grid;gap:16px}
+.sheet h2{font-size:30px}
+.big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.big b{font:800 44px Rubik,sans-serif;color:var(--red)}
+:root:not([data-theme=light]) .big b{color:light-dark(var(--red),var(--gold))}
+.big span{color:var(--mute)}
+.scores{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.scores button{min-height:52px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:700 20px Rubik,sans-serif}
+.scores button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#2a0f14}
+.votes{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.votes li{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.votes li b{font-family:Rubik,sans-serif}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.danger{color:#c0392b;background:none;border:0;padding:10px 0;min-height:44px;font-weight:600}
+.msg{font-size:14px;color:var(--mute);min-height:1em}
+@media(max-width:520px){.podium{gap:8px}.pod .av{font-size:24px}.pod.p1 .av{font-size:32px}.row{grid-template-columns:26px 52px minmax(0,1fr) auto;gap:10px}.row .th{width:52px;height:52px}}
+@media(prefers-reduced-motion:no-preference){.row,.pod{transition:transform .15s}.row:hover,.pod:hover{transform:translateY(-2px)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <h1>Cata de turrones</h1>
+      <p>Foto, nota del 1 al 10 de cada catador y ranking por media.</p>
+    </div>
+    <div class="tabs" role="tablist">
+      <button id="tabR" role="tab" aria-selected="true">Ranking</button>
+      <button id="tabA" role="tab" aria-selected="false">Añadir turrón</button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <p class="status" id="status">Cargando…</p>
+  <section id="vR">
+    <div class="podium" id="podium"></div>
+    <div class="list" id="list"></div>
+  </section>
+  <section id="vA" class="hide">
+    <form class="add" id="addForm">
+      <div class="drop" id="drop" role="button" tabindex="0">Toca para hacer una foto<br>o elegir una de la galería</div>
+      <input type="file" id="file" accept="image/*" capture="environment" class="hide">
+      <label>Nombre del turrón<input type="text" id="tName" placeholder="Por ejemplo: Jijona de la abuela" maxlength="60" required></label>
+      <div class="actions">
+        <button class="btn" id="addBtn" type="submit">Guardar turrón</button>
+        <button class="btn ghost" type="button" id="pickOther">Galería</button>
+      </div>
+      <p class="msg" id="addMsg"></p>
+    </form>
+  </section>
+</main>
+
+<div class="dlg hide" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dName">
+  <div class="sheet">
+    <div class="hero" id="dHero"><button class="x" id="dClose" aria-label="Cerrar">×</button></div>
+    <div class="in">
+      <h2 id="dName"></h2>
+      <div class="big"><b id="dAvg">–</b><span id="dCount"></span></div>
+      <label>Tu nombre<input type="text" id="voter" maxlength="30" placeholder="¿Quién lo cata?"></label>
+      <div>
+        <div style="font-weight:600;margin-bottom:6px">Tu nota</div>
+        <div class="scores" id="scores"></div>
+      </div>
+      <div class="actions"><button class="btn gold" id="saveVote">Guardar nota</button></div>
+      <p class="msg" id="voteMsg"></p>
+      <div>
+        <div style="font-weight:600;margin-bottom:6px">Notas</div>
+        <ul class="votes" id="votes"></ul>
+      </div>
+      <div id="delWrap">
+        <button class="danger" id="delBtn">Borrar este turrón</button>
+        <span id="delConfirm" class="hide">¿Seguro? <button class="danger" id="delYes">Sí, borrar</button> · <button class="danger" id="delNo" style="color:var(--mute)">No</button></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const okImg = s => typeof s === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : '';
+const bg = s => okImg(s) ? `background-image:url('${okImg(s)}')` : '';
+const slug = s => s.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40) || 'anon';
+const ls = {get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+
+let turrones = new Map(), notas = new Map(), store = null, openId = null, pick = null, photo = '';
+
+/* ---------- storage: shared db, or this browser as fallback ---------- */
+function localStore(){
+  const subs = [];
+  const load = () => ({t: ls.get('cata.t',{}), n: ls.get('cata.n',{})});
+  const emit = () => { const d = load(); subs.forEach(f => f(d)); };
+  return {
+    shared:false,
+    listen(f){ subs.push(f); f(load()); },
+    async putT(id,o){ const d=load(); d.t[id]=o; ls.set('cata.t',d.t); emit(); },
+    async delT(id){ const d=load(); delete d.t[id]; for(const k in d.n) if(d.n[k].turron===id) delete d.n[k]; ls.set('cata.t',d.t); ls.set('cata.n',d.n); emit(); },
+    async putN(id,o){ const d=load(); d.n[id]=o; ls.set('cata.n',d.n); emit(); }
+  };
+}
+function dbStore(db){
+  return {
+    shared:true,
+    listen(f){
+      let t={}, n={}, gotT=false, gotN=false;
+      const timer = setTimeout(()=>setStatus('No se pueden cargar los datos todavía; reintentando…'),10000);
+      const done = () => { if(gotT && gotN){ clearTimeout(timer); setStatus(''); } f({t,n}); };
+      const fail = e => { clearTimeout(timer); setStatus('Conexión perdida con los datos compartidos ('+e.code+'). Recarga la página.'); };
+      db.collection('turrones').onSnapshot(s=>{ t={}; s.docs.forEach(d=>t[d.id]=d.data()); if(!s.metadata.fromCache) gotT=true; done(); }, fail);
+      db.collection('notas').onSnapshot(s=>{ n={}; s.docs.forEach(d=>n[d.id]=d.data()); if(!s.metadata.fromCache) gotN=true; done(); }, fail);
+    },
+    putT:(id,o)=>db.doc('turrones/'+id).set(o),
+    async delT(id){
+      await db.doc('turrones/'+id).delete();
+      for(const [k,v] of notas) if(v.turron===id) await db.doc('notas/'+k).delete();
+    },
+    putN:(id,o)=>db.doc('notas/'+id).set(o)
+  };
+}
+function setStatus(t){ $('status').textContent = t; }
+
+/* ---------- ranking ---------- */
+function stats(){
+  const by = {};
+  for(const [,v] of notas){ if(!turrones.has(v.turron)) continue; (by[v.turron] ||= []).push(v); }
+  return [...turrones].map(([id,t])=>{
+    const vs = by[id]||[];
+    const avg = vs.length ? vs.reduce((a,v)=>a+Number(v.nota||0),0)/vs.length : null;
+    return {id, ...t, vs, avg};
+  }).sort((a,b)=>(b.avg??-1)-(a.avg??-1) || b.vs.length-a.vs.length || String(a.nombre).localeCompare(b.nombre));
+}
+const fmt = x => x==null ? '–' : x.toLocaleString('es-ES',{minimumFractionDigits:1,maximumFractionDigits:1});
+const votos = n => n===1 ? '1 nota' : n+' notas';
+
+function render(){
+  const r = stats();
+  const ranked = r.filter(x=>x.avg!=null);
+  if(!r.length){
+    $('podium').innerHTML='';
+    $('list').innerHTML = `<div class="empty"><h2>Aún no hay turrones</h2><p>Haz una foto al primero y empezad a catar.</p><button class="btn" data-go="add">Añadir turrón</button></div>`;
+  } else {
+    const top = ranked.slice(0,3);
+    $('podium').innerHTML = top.length===3 ? top.map((x,i)=>`<button class="pod p${i+1}" data-id="${esc(x.id)}"><div class="ph" style="${bg(x.foto)}"></div><div class="pi"><div class="pos">${i+1}º</div><div class="nm">${esc(x.nombre)}</div><div class="av">${fmt(x.avg)}</div></div></button>`).join('') : '';
+    const rest = top.length===3 ? r.slice(3) : r;
+    const start = top.length===3 ? 3 : 0;
+    $('list').innerHTML = rest.map((x,i)=>`<button class="row" data-id="${esc(x.id)}">
+      <span class="n">${x.avg==null?'·':start+i+1}</span>
+      <span class="th" style="${bg(x.foto)}"></span>
+      <span><span class="t">${esc(x.nombre)}</span><div class="bar"><i style="width:${x.avg==null?0:x.avg*10}%"></i></div><span class="meta">${x.vs.length?votos(x.vs.length):'Sin notas aún · toca para votar'}</span></span>
+      <span class="sc">${fmt(x.avg)}<small>de 10</small></span></button>`).join('');
+  }
+  if(openId) fillDlg();
+}
+
+/* ---------- tabs ---------- */
+function tab(a){ $('tabR').setAttribute('aria-selected',!a); $('tabA').setAttribute('aria-selected',a); $('vR').classList.toggle('hide',a); $('vA').classList.toggle('hide',!a); }
+$('tabR').onclick=()=>tab(false); $('tabA').onclick=()=>tab(true);
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-go]'); if(g){ tab(true); return; }
+  const c=e.target.closest('[data-id]'); if(c) openDlg(c.dataset.id);
+});
+
+/* ---------- photo ---------- */
+function shrink(file,max){
+  return new Promise((res,rej)=>{
+    const img=new Image(), url=URL.createObjectURL(file);
+    img.onload=()=>{ const s=Math.min(1,max/Math.max(img.width,img.height)); const c=document.createElement('canvas'); c.width=Math.round(img.width*s); c.height=Math.round(img.height*s); c.getContext('2d').drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg',.72)); };
+    img.onerror=()=>{ URL.revokeObjectURL(url); rej(); };
+    img.src=url;
+  });
+}
+const openPicker = cam => { $('file').toggleAttribute('capture',cam); $('file').click(); };
+$('drop').onclick=()=>openPicker(true);
+$('drop').onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openPicker(true);} };
+$('pickOther').onclick=()=>openPicker(false);
+$('file').onchange=async()=>{
+  const f=$('file').files[0]; if(!f) return;
+  try{ photo=await shrink(f,640); $('drop').style.backgroundImage=`url('${photo}')`; $('drop').classList.add('has'); $('addMsg').textContent=''; }
+  catch{ $('addMsg').textContent='No se pudo leer la imagen. Prueba con otra.'; }
+  $('file').value='';
+};
+$('addForm').onsubmit=async e=>{
+  e.preventDefault();
+  const nombre=$('tName').value.trim();
+  if(!nombre){ $('addMsg').textContent='Ponle un nombre al turrón.'; return; }
+  if(!store) return;
+  $('addBtn').disabled=true; $('addMsg').textContent='Guardando…';
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  try{
+    await store.putT(id,{nombre,foto:photo,creado:new Date().toISOString()});
+    photo=''; $('tName').value=''; $('drop').style.backgroundImage=''; $('drop').classList.remove('has'); $('addMsg').textContent='';
+    tab(false); openDlg(id);
+  }catch(err){ $('addMsg').textContent = err?.code==='invalid_argument' ? 'No tienes permiso para añadir turrones aquí.' : 'No se pudo guardar. Inténtalo otra vez.'; }
+  $('addBtn').disabled=false;
+};
+
+/* ---------- vote dialog ---------- */
+$('scores').innerHTML = Array.from({length:10},(_,i)=>`<button type="button" data-s="${i+1}" aria-pressed="false">${i+1}</button>`).join('');
+$('scores').onclick=e=>{ const b=e.target.closest('[data-s]'); if(!b) return; pick=Number(b.dataset.s); markPick(); };
+const markPick=()=>$('scores').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.s)===pick));
+$('voter').value = ls.get('cata.voter','');
+$('voter').oninput=()=>{ ls.set('cata.voter',$('voter').value); preselect(); };
+function preselect(){ const name=$('voter').value.trim(); const v=name&&notas.get(openId+'__'+slug(name)); pick=v?Number(v.nota):null; markPick(); }
+
+function openDlg(id){
+  if(!turrones.has(id)) return;
+  openId=id; $('voteMsg').textContent=''; $('delConfirm').classList.add('hide'); $('delBtn').classList.remove('hide');
+  fillDlg(); preselect();
+  $('dlg').classList.remove('hide'); document.body.style.overflow='hidden';
+  setTimeout(()=>($('voter').value?$('scores').querySelector('button'):$('voter')).focus(),50);
+}
+function closeDlg(){ openId=null; $('dlg').classList.add('hide'); document.body.style.overflow=''; }
+function fillDlg(){
+  const x=stats().find(s=>s.id===openId); if(!x){ closeDlg(); return; }
+  $('dHero').style.backgroundImage = okImg(x.foto)?`url('${okImg(x.foto)}')`:'';
+  $('dName').textContent=x.nombre;
+  $('dAvg').textContent=fmt(x.avg);
+  $('dCount').textContent= x.vs.length ? 'de media · '+votos(x.vs.length) : 'Sin notas todavía';
+  $('votes').innerHTML = x.vs.length ? [...x.vs].sort((a,b)=>b.nota-a.nota).map(v=>`<li><span>${esc(v.nombre)}</span><b>${esc(v.nota)}</b></li>`).join('') : '<li style="color:var(--mute)">Sé el primero en votar.</li>';
+}
+$('dClose').onclick=closeDlg;
+$('dlg').onclick=e=>{ if(e.target===$('dlg')) closeDlg(); };
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&openId) closeDlg(); });
+$('saveVote').onclick=async()=>{
+  const nombre=$('voter').value.trim();
+  if(!nombre){ $('voteMsg').textContent='Escribe tu nombre.'; $('voter').focus(); return; }
+  if(!pick){ $('voteMsg').textContent='Elige una nota del 1 al 10.'; return; }
+  $('saveVote').disabled=true; $('voteMsg').textContent='Guardando…';
+  try{
+    await store.putN(openId+'__'+slug(nombre),{turron:openId,nombre,nota:pick,fecha:new Date().toISOString()});
+    $('voteMsg').textContent=`¡Nota de ${nombre} guardada! Pasa el móvil al siguiente catador.`;
+    $('voter').value=''; ls.set('cata.voter',''); pick=null; markPick();
+  }catch(err){ $('voteMsg').textContent = err?.code==='invalid_argument' ? 'No tienes permiso para votar aquí.' : 'No se pudo guardar. Inténtalo otra vez.'; }
+  $('saveVote').disabled=false;
+};
+$('delBtn').onclick=()=>{ $('delBtn').classList.add('hide'); $('delConfirm').classList.remove('hide'); };
+$('delNo').onclick=()=>{ $('delConfirm').classList.add('hide'); $('delBtn').classList.remove('hide'); };
+$('delYes').onclick=async()=>{ const id=openId; closeDlg(); try{ await store.delT(id); }catch{ setStatus('No se pudo borrar el turrón.'); } };
+
+/* ---------- start ---------- */
+function start(s){
+  store=s;
+  if(!s.shared) setStatus('Modo local: los datos se guardan solo en este dispositivo.');
+  s.listen(({t,n})=>{
+    turrones=new Map(Object.entries(t).filter(([,v])=>v&&typeof v.nombre==='string'));
+    notas=new Map(Object.entries(n).filter(([,v])=>v&&typeof v.turron==='string'&&Number(v.nota)>=1&&Number(v.nota)<=10));
+    render();
+  });
+}
+render();
+let started=false;
+const fallback=setTimeout(()=>{ if(!started){ started=true; start(localStore()); } },15000);
+(window.claude?.use ? window.claude.use('db') : Promise.resolve(null)).then(db=>{
+  if(started) return; started=true; clearTimeout(fallback);
+  start(db ? dbStore(db) : localStore());
+}).catch(()=>{ if(!started){ started=true; clearTimeout(fallback); start(localStore()); } });
+}
+</script>
+</body>
+</html>
