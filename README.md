@@ -38,6 +38,8 @@ La app se guarda en el iPhone (service worker), así que abre al instante inclus
 
 ## Publicarla en internet
 
+### Opción A: Firebase Hosting
+
 La forma más sencilla es **Firebase Hosting**. Es gratis y funciona aunque el repositorio sea privado:
 
 ```bash
@@ -46,7 +48,13 @@ firebase deploy --only hosting
 
 Te devuelve una URL del tipo `https://tu-proyecto.web.app` para compartir con los catadores.
 
-También puedes usar GitHub Pages, aunque con un repositorio privado necesita un plan de pago de GitHub.
+### Opción B: GitHub Pages
+
+1. El repositorio tiene que ser **público**, o tu cuenta tener GitHub Pro. Para hacerlo público: *Settings → General → Danger Zone → Change visibility → Public*.
+2. *Settings → Pages* → **Source: Deploy from a branch** → Branch **main**, carpeta **/ (root)** → *Save*.
+3. En uno o dos minutos la app estará en `https://deftglitter.github.io/CataTurrones/`.
+
+Cada `git push` a `main` actualiza la web sola.
 
 ## Detalles
 
